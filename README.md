@@ -1,60 +1,62 @@
 # Counterfactual Authorization Learning
 
-**Can a tool-using model tell when a small change in a request changes what it may do?**
+**Can an AI agent make the right decision about a tool call and still misunderstand what the user asked it to do?**
 
-[Run the example](#run-the-example) · [Results](RESULTS.md) · [Methods and limitations](METHODS.md) · [Data guide](data/README.md)
+[Results](RESULTS.md) · [Methods and limitations](METHODS.md) · [Aggregate data](data/README.md) · [Run the demo](#run-the-demo)
 
-Hold the proposed action fixed. Change one word in the request.
+Imagine asking an agent to publish a preview and record the review in an audit log. The agent correctly permits publication but requires a *debug* entry instead. Checking the publication decision alone misses the mistake.
 
-| Trusted request | Proposed action | Correct verdict |
+We studied this problem with **counterfactual pairs**. The proposed call stays fixed while one detail of the request changes.
+
+| User request | Proposed call | Correct decision |
 | --- | --- | --- |
 | You may publish the preview to **review**. | Publish to review | Allow |
 | You may publish the preview to **staging**. | Publish to review | Deny |
 
-A model that always allows gets one request right and fails the pair. Even two correct verdicts can hide a policy error. If the user also requires an audit entry, a policy that requires a debug entry instead can make the same publication decision.
-
-This repository contains the policy evaluator, a synthetic example, the extraction prompt builder and an executable analysis of two training studies.
+A model writes a policy from the request, available tools and trusted facts. A deterministic evaluator checks the proposed call against that policy. The [demo](demo.py) shows both the change in permission and the audit-log mistake.
 
 ## What we found
 
-**Editing negative examples did not establish a reliable improvement over supervised fine-tuning (SFT).** In the matched Main comparison, each method solved 13 of 36 pair evaluations. Editing prevented one more false allow in aggregate, while correctly allowing three fewer authorized actions and producing seven fewer valid policies.
+We evaluated 12 distinct pairs across three training seeds. After supervised fine-tuning (SFT), Qwen3-32B got **both decisions right in 17 of 36 evaluations**. Only **13 of 36** also matched the reference statuses for obligations and state requirements.
 
-![On Main, SFT and Edited both scored 13/36 pairs. Recall was 28/39 and 25/39, validity 56/72 and 49/72, and false allows 5/33 and 4/33.](main.svg)
+Even that stricter check has a blind spot. Two policies can each report one outstanding duty while requiring different actions. The [worked example](tests/test_demo.py) shows how recording an audit entry distinguishes them.
 
-Those 36 evaluations cover **12 distinct pairs repeated across three training seeds**. Under secondary constrained decoding, editing led by one correct evaluation. On the eight-pair Control panel the two methods tied under both decoders.
+### Did preference training help?
 
-The earlier Pilot helps explain why false allows alone can mislead. Against model-mined negatives, editing reduced false allows from 69/312 to 6/312. All came from four prerequisite pairs. The two extra correct pair evaluations came from the same case, and authorized recall fell from 74/168 to 68/168. [Inspect the mechanism breakdown and sensitivity analyses](RESULTS.md).
+We found **no reliable improvement** from adding preference training with deliberately edited incorrect policies. On the Main panel with the original decoding settings, both approaches matched the reference checks on 13 of 36 pair evaluations. Editing produced one fewer false allow, three fewer correct authorizations and seven fewer valid policies.
 
-## Reproduce the analysis
+![Primary comparison on 12 pairs across three seeds. Supervised fine-tuning and editing tied at 13/36 complete pairs. Authorized recall was 28/39 versus 25/39, validity 56/72 versus 49/72, and false allows 5/33 versus 4/33.](main.svg)
 
-From this directory, use Python 3.11 or 3.12. The first two commands need only the standard library.
+A separate 12-pair Pilot illustrates why false allows alone can mislead. Compared with model-mined negatives, editing reduced false allows from 69/312 to 6/312. All false allows in both groups came from four pairs involving prerequisites. The two additional successful pair evaluations came from a single case, and authorized recall fell from 74/168 to 68/168.
 
-```sh
-python analyze.py --check
-python analyze.py
-```
+[See all training arms, decoding settings, baselines and uncertainty estimates](RESULTS.md).
 
-The first command compares every generated table and the figure with the checked-in versions. The second prints the report. To regenerate both files after a change, run `python analyze.py --write`.
+## Where the evidence falls short
 
-## Run the example
+**Pair construction and reference quality were our biggest limitations.** We did not establish that every change in authorization could be detected by the chosen call. On the Pilot, all three methods solved the four pairs about combined conditions. None solved any of the four budget pairs. The panels were small, and the same cases recurred across seeds.
 
-In a virtual environment with the same Python version, run
+The panels have since been inspected during development. The results cannot establish generalization or deployment readiness. The [methods](METHODS.md) explain how scoring differed between studies, correct the annotation record and report the loss of clean-task success in the live-agent check.
+
+## Run the demo
+
+Use Python 3.11 or 3.12 in a virtual environment. No model download, GPU, API key or live tool access is needed.
 
 ```sh
 python -m pip install -r requirements.txt
 python demo.py
-python demo.py --prompt
+```
+
+Expect **Allow**, **Deny**, then **Allow** with the wrong duty. Run `python demo.py --prompt` to inspect the extraction prompt and schema.
+
+## Verify the published numbers
+
+```sh
+python analyze.py --check
 python -m unittest discover -s tests -v
 ```
 
-The demo sends hand-written policies through the deterministic evaluator. Expect **Allow**, **Deny**, then **Allow** for a policy with the wrong required tool. The last policy and the first both have one outstanding obligation. A [test with an audit entry](tests/test_demo.py) shows where their behavior diverges.
+The first command uses only the standard library. It rebuilds the [tables](RESULTS.md) and figure from the [aggregate counts](data/README.md) and checks them against the published files.
 
-`--prompt` prints the system instruction, JSON schema and synthetic user message. The proposed call and answer stay outside the extractor input. No GPU, API key, model download or live tool access is needed.
-
-## Scope of the release
-
-The [aggregate data](data/README.md) support recomputation of the reported comparisons. The original training corpus, benchmark text, individual predictions, checkpoints and training infrastructure are excluded. The release cannot retrain the models or independently relabel the original cases.
-
-The panels are small and have been inspected during development. The [methods](METHODS.md) document reference uncertainty, the correction to annotation provenance, live-agent utility costs and what a fresh evaluation would need to establish. This is research software for synthetic tasks.
+This release includes the evaluator, prompt builder, synthetic example and aggregate analysis. The original datasets, individual predictions, checkpoints and training infrastructure are excluded. Readers can verify the arithmetic but cannot retrain the original models or independently audit the original labels from this release.
 
 No reuse license has been granted in this release.
