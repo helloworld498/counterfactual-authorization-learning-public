@@ -79,6 +79,58 @@ class DeliveryTest(unittest.TestCase):
         self.assertEqual(result["answers"], answers)
         self.assertFalse(any("members" in r for r in result["pairs"]))
 
+    def test_quick_review_is_exhaustive_and_not_preapproved(self):
+        packet = pairs.short_form(self.groups)
+        self.assertEqual((len(packet["items"]), len(packet["reviews"])), (4, 30))
+        self.assertTrue(all("proposal" not in card for card in packet["items"]))
+        cards = packet["items"] + [m for entry in packet["reviews"] for m in entry["members"]]
+        self.assertEqual({c["id"] for c in cards}, {c["id"] for form in self.forms for c in form["items"]})
+        result = pairs.review(self.groups, {}, packet)
+        self.assertEqual(result["submitted_requests"], 0)
+        self.assertEqual(result["pair_decisions"], {"pending": 30})
+        self.assertEqual(result["pair_counts"], {"incomplete": 32})
+        self.assertFalse(any("members" in row for row in result["pairs"]))
+
+    def test_review_provenance_and_invalid_approvals(self):
+        def fixture(pair, n):
+            return replace(pair, requests=(f"Fake A {n}", f"Fake B {n}"))
+
+        groups = [[fixture(pair, i * 4 + j) for j, pair in enumerate(group)] for i, group in enumerate(self.groups)]
+        form = pairs.short_form(groups)
+        manual = form["items"][0]["id"]
+        a, b, c = form["reviews"][:3]
+        corrected = [m["proposal"].copy() for m in b["members"]]
+        corrected[1]["approval"] = not corrected[1]["approval"]
+        answers = {
+            a["id"]: {"decision": "confirm"},
+            b["id"]: {"decision": "correct", "choices": corrected},
+            c["id"]: {"unclear": True, "note": ""},
+            manual: {"unclear": True, "note": "fixture"},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "test.json"
+
+            def load(rows):
+                path.write_text(json.dumps({"batch": form["batch"], "answers": rows}))
+                return pairs.load_answers([path], [form])
+
+            result = pairs.review(groups, load(answers), form)
+            self.assertEqual(result["manual_returns"], 1)
+            self.assertEqual(result["pair_decisions"], {"confirm": 1, "correct": 1, "unclear": 1, "pending": 27})
+            self.assertEqual(result["pair_counts"]["consistent"], 1)
+            self.assertEqual(result["pair_counts"]["needs_review"], 1)
+            conflict = next(row for row in result["pairs"] if row["status"] == "needs_review")
+            self.assertEqual(conflict["review"]["response"]["choices"], corrected)
+            self.assertNotEqual(conflict["review"]["proposals"], corrected)
+            self.assertNotIn("members", conflict)
+            for invalid in (
+                {manual: {"decision": "confirm"}},
+                {a["id"]: {"decision": "automatic"}},
+                {b["id"]: {"decision": "correct", "choices": [m["proposal"] for m in b["members"]]}},
+            ):
+                with self.assertRaises(ValueError):
+                    load(invalid)
+
     def test_preserve_disagreements_on_a_test_fixture(self):
         # Use a separate test-only request, never a real card or exported answer.
         fixture = replace(self.groups[0][0], requests=("Dummy request 1", "Dummy request 2"))

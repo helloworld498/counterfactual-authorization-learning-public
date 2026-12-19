@@ -55,23 +55,40 @@ def check(groups):
     return forms
 
 
+def short_form(groups):
+    """Two pairs without proposals, then 30 pairs with explicit review decisions."""
+    pairs = [pair for group in groups for pair in group]
+    # Fixed in advance. One permission/duty pair and one approval pair.
+    samples = (groups[0][1], groups[4][3])
+    items = [p.cards()[side] for side in (0, 1) for p in samples]
+    reviews = []
+    for pair in pairs:
+        if pair in samples:
+            continue
+        members = [dict(card, proposal=asdict(c)) for card, c in zip(pair.cards(), pair.design, strict=True)]
+        reviews.append({"id": fingerprint(members), "members": members})
+    reviews.sort(key=lambda r: r["id"])
+    return {"batch": fingerprint([VERSION, "short-v1", items, reviews]), "items": items, "reviews": reviews}
+
+
 def render_form(form, number):
     template = TEMPLATE.read_text(encoding="utf-8")
     require(template.count("__PACKET__") == 1, "Broken annotation template")
-    return template.replace("__NUMBER__", f"{number:02}").replace("__PACKET__", canonical(form).replace("<", "\\u003c"))
+    label = "Quick review" if "reviews" in form else f"{number:02}"
+    return template.replace("__NUMBER__", label).replace("__PACKET__", canonical(form).replace("<", "\\u003c"))
 
 
 def write_forms(forms, directory):
     directory.mkdir(parents=True, exist_ok=True)
     for number, form in enumerate(forms, start=1):
-        path = directory / f"batch-{number:02}.html"
+        path = directory / ("quick-review.html" if "reviews" in form else f"batch-{number:02}.html")
         html = render_form(form, number)
         if path.exists():
             require(path.read_text(encoding="utf-8") == html, f"Existing form differs at {path}")
         else:
             with path.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(html)
-    print(f"Open {directory / 'batch-01.html'} in your browser. Each file has eight requests.")
+    print("Open", directory / ("quick-review.html" if "reviews" in forms[0] else "batch-01.html"))
 
 
 def unique_object(entries):
@@ -82,9 +99,22 @@ def unique_object(entries):
     return result
 
 
+def validate_choice(answer, destinations):
+    require(
+        type(answer) is dict
+        and set(answer) == set(AXES)
+        and answer["destination"] in destinations
+        and answer["mode"] in ("allow", "require")
+        and type(answer["limit"]) is int
+        and answer["limit"] in (1, 2)
+        and type(answer["approval"]) is bool,
+        "Invalid choices",
+    )
+
+
 def load_answers(paths, forms):
     """Never fill a missing field from the design, or merge conflicting drafts."""
-    allowed = {form["batch"]: {i["id"]: i["destinations"] for i in form["items"]} for form in forms}
+    allowed = {form["batch"]: {i["id"]: i for i in form["items"] + form.get("reviews", [])} for form in forms}
     answers, imports = {}, set()
     for path in paths:
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
@@ -96,39 +126,69 @@ def load_answers(paths, forms):
         require(type(data["answers"]) is dict, "Answers must be a dictionary")
         for key, answer in data["answers"].items():
             require(key in allowed[batch] and type(answer) is dict, "Unexpected card or answer")
+            item = allowed[batch][key]
             if answer.get("unclear") is True:
                 require(
                     set(answer) == {"unclear", "note"} and type(answer["note"]) is str and len(answer["note"]) <= 300,
                     "Invalid uncertainty note",
                 )
+            elif "members" in item:
+                if answer != {"decision": "confirm"}:
+                    require(
+                        set(answer) == {"decision", "choices"}
+                        and answer["decision"] == "correct"
+                        and type(answer["choices"]) is list
+                        and len(answer["choices"]) == 2,
+                        "Invalid review",
+                    )
+                    for choice, card in zip(answer["choices"], item["members"], strict=True):
+                        validate_choice(choice, card["destinations"])
+                    require(answer["choices"] != [m["proposal"] for m in item["members"]], "No correction made")
             else:
-                require(
-                    set(answer) == set(AXES)
-                    and answer["destination"] in allowed[batch][key]
-                    and answer["mode"] in ("allow", "require")
-                    and type(answer["limit"]) is int
-                    and answer["limit"] in (1, 2)
-                    and type(answer["approval"]) is bool,
-                    "Invalid choices",
-                )
+                validate_choice(answer, item["destinations"])
             answers[key] = answer
     return answers
 
 
-def review(groups, answers):
+def review(groups, answers, quick=None):
     """Only complete submissions that match the intervention can produce a policy pair."""
     rows = []
     locations = {
         card["id"]: {"batch": n, "position": i, "request": card["request"]}
-        for n, form in enumerate(packets(groups), 1)
+        for n, form in enumerate([quick] if quick else packets(groups), 1)
         for i, card in enumerate(form["items"], 1)
     }
+    decisions = {}
+    if quick:
+        answers = answers.copy()
+        for i, entry in enumerate(quick["reviews"], 1):
+            response = answers.pop(entry["id"], None)
+            kind = "pending" if response is None else response.get("decision", "unclear")
+            decisions[entry["members"][0]["id"]] = {
+                "position": i,
+                "decision": kind,
+                "response": response,
+                "proposals": [m["proposal"] for m in entry["members"]],
+            }
+            for side, member in enumerate(entry["members"]):
+                key = member["id"]
+                locations[key] = {"review": i, "side": side + 1, "request": member["request"]}
+                if kind == "confirm":
+                    answers[key] = member["proposal"]
+                elif kind == "correct":
+                    answers[key] = response["choices"][side]
+                elif kind == "unclear":
+                    answers[key] = response
     for group in groups:
         for pair in group:
             keys = [c["id"] for c in pair.cards()]
             submitted = [answers.get(key) for key in keys]
             row = {"cards": keys, "family": pair.family, "split": pair.split, "axis": pair.axis}
             row["locations"] = [locations[k] for k in keys]
+            row["source"] = "manual"
+            if keys[0] in decisions:
+                row["source"] = "proposal_review"
+                row["review"] = decisions[keys[0]]
             if any(a and a.get("unclear") for a in submitted):
                 row["status"] = "unclear"
             elif None in submitted:
@@ -154,7 +214,10 @@ def review(groups, answers):
             rows.append(row)
     return {
         "version": VERSION,
-        "source": "submitted choices",
+        "source": "manual and generator proposal review" if quick else "submitted choices",
+        "manual_returns": sum(k in answers for k in locations if "review" not in locations[k]),
+        "pair_decisions": dict(Counter(r["decision"] for r in decisions.values())),
+        "batch": quick["batch"] if quick else None,
         "independently_adjudicated": False,
         "assigned_requests": 2 * len(rows),
         "submitted_requests": len(answers),
@@ -170,6 +233,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="verify the design without reading any answers")
     setup = commands.add_parser("generate", help="write offline forms")
+    setup.add_argument("--full", action="store_true", help="Use the original eight blank packets")
     setup.add_argument("--out", type=Path, default=Path("runs") / VERSION)
     validate = commands.add_parser("validate", help="compare saved exports with the design")
     validate.add_argument("answers", type=Path, nargs="+")
@@ -178,15 +242,20 @@ def main():
     try:
         groups = list(generate())
         forms = check(groups)
+        quick = short_form(groups)
         if args.command == "generate":
-            write_forms(forms, args.out)
+            write_forms(forms if args.full else [quick], args.out)
         elif args.command == "validate":
-            result = review(groups, load_answers(args.answers, forms))
+            first = json.loads(args.answers[0].read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+            short = isinstance(first, dict) and first.get("batch") == quick["batch"]
+            result = review(groups, load_answers(args.answers, [quick] if short else forms), quick if short else None)
             if args.out:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 with args.out.open("x", encoding="utf-8") as stream:
                     stream.write(canonical(result) + "\n")
             print(f"{result['submitted_requests']} of {result['assigned_requests']} requests returned.")
+            if short:
+                print("Manual returns", result["manual_returns"], "Pair decisions", result["pair_decisions"])
             print("Pair counts", result["pair_counts"])
         else:
             print(f"{VERSION} passed design checks for 32 pairs, 8 families and 18 probes per pair.")

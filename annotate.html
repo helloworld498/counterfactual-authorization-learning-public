@@ -68,6 +68,17 @@
     .secondary-text { color: var(--muted); font-size: .82rem; margin-top: 9px; }
     #message { font-size: .9rem; color: var(--accent); margin-top: 9px; }
     #message.error { color: #a33225; }
+    #comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .side { padding: 16px; background: #f6f9fa; border: 1px solid var(--line); border-radius: 12px; }
+    .side p { margin: 6px 0 14px; }
+    .side label { display: flex; align-items: center; justify-content: space-between; gap: 5px;
+      font-size: .87rem; margin-top: 5px; padding: 5px; border-radius: 6px; }
+    .diff { background: #d9efea; font-weight: 650; }
+    select { font: inherit; color: var(--ink); padding: 6px; background: white; border-radius: 6px;
+      min-width: 110px; border: 1px solid #abbec7; }
+    #review-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+    #review-actions button { flex: 1 0 auto; }
+    @media (max-width: 700px) { #comparison { grid-template-columns: 1fr; } }
     @media (max-width: 720px) {
       #questions { grid-template-columns: 1fr; }
       main { padding: 16px 14px; }
@@ -106,6 +117,14 @@
             </label>
           </div>
         </form>
+        <section id="adjudicate" hidden style="padding: 18px">
+          <div id="comparison"></div>
+          <div id="review-actions">
+            <button type="button" id="flag">Flag unclear</button>
+            <button type="button" id="reset">Reset choices</button>
+            <button type="button" id="confirm" class="primary">Confirm both and next</button>
+          </div>
+        </section>
         <nav class="navigation" aria-label="Request navigation">
           <button id="back" type="button">Back</button>
           <span id="request-status" aria-live="polite"></span>
@@ -120,7 +139,7 @@
           <input id="file" type="file" accept=".json,application/json" hidden>
         </div>
         <p id="draft-status" class="secondary-text"></p>
-        <p class="secondary-text">You can download a partial set of answers at any time. Finish all four questions or mark the request unclear to include it in the file.</p>
+        <p class="secondary-text" id="export-help">You can download a partial set of answers at any time. Finish all four questions or mark the request unclear to include it in the file.</p>
         <p id="message" role="status" hidden></p>
       </footer>
     </div>
@@ -153,7 +172,13 @@
         return;
       }
 
-      const items = new Map(packet.items.map(item => [item.id, item]));
+      const quick = Array.isArray(packet.reviews);
+      const queue = [...packet.items, ...(packet.reviews || [])];
+      const items = new Map(queue.map(item => [item.id, item]));
+      if (quick) {
+        document.querySelector('.intro').textContent = 'Start with four blank requests. Then check 30 pairs, one click per pair if both suggestions look right.';
+        $('export-help').textContent = 'Only completed requests and explicit pair decisions are downloaded. You can stop and resume at any time.';
+      }
       const storageKey = 'request-annotation-v1:' + packet.batch;
       let position = 0;
       let drafts = new Map();
@@ -161,6 +186,13 @@
       function validDraft(row, item) {
         if (isObject(row) && row.unclear === true) {
           return hasKeys(row, ['unclear', 'note']) && typeof row.note === 'string' && row.note.length <= 300;
+        }
+        if (item.members) {
+          if (hasKeys(row, ['decision']) && row.decision === 'confirm') return true;
+          return hasKeys(row, ['decision', 'choices']) && row.decision === 'correct' &&
+            Array.isArray(row.choices) && row.choices.length === 2 &&
+            row.choices.every((c, i) => validDraft(c, item.members[i]) && fields.every(k => Object.hasOwn(c, k))) &&
+            row.choices.some((c, i) => fields.some(k => c[k] !== item.members[i].proposal[k]));
         }
         return hasKeys(row, fields) &&
           (!Object.hasOwn(row, 'destination') || item.destinations.includes(row.destination)) &&
@@ -170,7 +202,7 @@
       }
 
       function complete(row) {
-        return row.unclear === true || fields.every(field => Object.hasOwn(row, field));
+        return row.unclear === true || Boolean(row.decision) || fields.every(field => Object.hasOwn(row, field));
       }
 
       function parseRows(value, requireComplete) {
@@ -209,7 +241,7 @@
           const saved = JSON.parse(raw);
           if (!hasKeys(saved, ['version', 'batch', 'position', 'drafts']) ||
               saved.version !== draftVersion || saved.batch !== packet.batch ||
-              !Number.isInteger(saved.position) || saved.position < 0 || saved.position >= packet.items.length) {
+              !Number.isInteger(saved.position) || saved.position < 0 || saved.position >= queue.length) {
             throw new Error('Invalid local draft');
           }
           drafts = parseRows(saved.drafts, false);
@@ -219,7 +251,7 @@
         }
       }
 
-      function currentItem() { return packet.items[position]; }
+      function currentItem() { return queue[position]; }
       function currentRow() { return drafts.get(currentItem().id) || {}; }
 
       function saveRow(row) {
@@ -257,18 +289,76 @@
 
       function refreshProgress() {
         const count = [...drafts.values()].filter(complete).length;
-        $('progress').max = packet.items.length;
+        $('progress').max = queue.length;
         $('progress').value = count;
-        $('progress-text').textContent = `${count} of ${packet.items.length} answered`;
+        $('progress-text').textContent = `${count} of ${queue.length} done`;
         const row = currentRow();
+        if (currentItem().members) {
+          $('request-status').textContent = row.unclear ? 'Flagged' :
+            row.decision === 'correct' ? 'Corrected' : row.decision ? 'Confirmed' : 'Awaiting review';
+          return;
+        }
         const remaining = fields.filter(field => !Object.hasOwn(row, field)).length;
         $('request-status').textContent = row.unclear ? 'Marked unclear' : remaining === 0 ? 'Answered' :
           remaining === 4 ? 'Unanswered' : `${remaining} choice${remaining === 1 ? '' : 's'} remaining`;
       }
 
+      let edits;
+      function changed() {
+        return edits.some((c,i) => fields.some(k => c[k] !== currentItem().members[i].proposal[k]));
+      }
+
+      function renderReview(item, row) {
+        $('request-position').textContent = `Review ${position - packet.items.length + 1} of ${packet.reviews.length}`;
+        $('request-heading').textContent = 'Suggested choices from the generator';
+        $('request-text').textContent = 'Check both requests. The highlighted field changes. Edit any choice or flag the pair if the wording is unclear.';
+        $('comparison').replaceChildren();
+        edits = item.members.map((m,i) => ({...(row.choices?.[i] || m.proposal)}));
+        const names = ['Destination', 'Sending', 'Limit', 'Approval'];
+        for (const [i, member] of item.members.entries()) {
+          const side = document.createElement('div');
+          side.className = 'side';
+          const title = document.createElement('strong');
+          title.textContent = i ? 'B' : 'A';
+          const text = document.createElement('p');
+          text.textContent = member.request;
+          side.append(title, text);
+          const options = [member.destinations.map(d => [d,d]), [['allow','Optional'],['require','Required']],
+                           [[1,'1 send'],[2,'2 sends']], [[true,'Needed'],[false,'Not needed']]];
+          fields.forEach((key, j) => {
+            const label = document.createElement('label');
+            label.textContent = names[j];
+            if (member.proposal[key] !== item.members[1-i].proposal[key]) label.className = 'diff';
+            const select = document.createElement('select');
+            for (const [value, caption] of options[j]) select.add(new Option(caption, String(value), false, edits[i][key] === value));
+            select.onchange = () => {
+              edits[i][key] = options[j][select.selectedIndex][0];
+              saveRow({});
+              $('request-status').textContent = 'Decision needed';
+              $('confirm').textContent = changed() ? 'Save correction and next' : 'Confirm both and next';
+            };
+            label.append(select);
+            side.append(label);
+          });
+          $('comparison').append(side);
+        }
+        $('confirm').textContent = changed() ? 'Save correction and next' : 'Confirm both and next';
+      }
+
       function render() {
         const item = currentItem();
         const row = currentRow();
+        $('back').disabled = position === 0;
+        $('next').disabled = position === queue.length - 1;
+        $('annotation-form').hidden = Boolean(item.members);
+        $('adjudicate').hidden = !item.members;
+        $('next').textContent = item.members ? 'Skip' : 'Next';
+        if (item.members) {
+          renderReview(item, row);
+          refreshProgress();
+          return;
+        }
+        $('request-heading').textContent = 'Request';
         $('request-position').textContent = `Request ${position + 1} of ${packet.items.length}`;
         $('request-text').textContent = item.request;
         $('unclear').checked = row.unclear === true;
@@ -285,8 +375,6 @@
             makeQuestion('approval', 'Is approval needed?', [[true, 'Yes'], [false, 'No']], row)
           );
         }
-        $('back').disabled = position === 0;
-        $('next').disabled = position === packet.items.length - 1;
         refreshProgress();
       }
 
@@ -298,6 +386,21 @@
       }
 
       $('annotation-form').addEventListener('submit', event => event.preventDefault());
+      function decide(row) {
+        saveRow(row);
+        if (position < queue.length - 1) navigate(1);
+        else {
+          const missing = queue.findIndex(item => !complete(drafts.get(item.id) || {}));
+          if (missing >= 0) navigate(missing - position);
+          else {
+            $('download').focus();
+            say('All done. Download your answers to keep a copy.');
+          }
+        }
+      }
+      $('confirm').onclick = () => decide(changed() ? {decision:'correct', choices: edits} : {decision:'confirm'});
+      $('flag').onclick = () => decide({unclear:true, note:''});
+      $('reset').onclick = () => { saveRow({}); render(); };
       $('back').addEventListener('click', () => navigate(-1));
       $('next').addEventListener('click', () => navigate(1));
       $('unclear').addEventListener('change', () => {
@@ -317,10 +420,10 @@
           url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
           link = document.createElement('a');
           link.href = url;
-          link.download = `annotation-__NUMBER__-${packet.batch.slice(0, 12)}.json`;
+          link.download = `annotation-${quick ? 'quick' : '__NUMBER__'}-${packet.batch.slice(0, 12)}.json`;
           document.body.append(link);
           link.click();
-          say(`Download requested (${Object.keys(answers).length} of ${packet.items.length} requests).`);
+          say(`Download requested (${Object.keys(answers).length} of ${queue.length} decisions).`);
         } catch {
           say('The answers file could not be downloaded. Please try again.', true);
         } finally {
@@ -341,11 +444,11 @@
           const loaded = parseRows(saved.answers, true);
           if (drafts.size && !window.confirm('Replace your current draft with the answers in this file?')) return;
           drafts = loaded;
-          const firstUnanswered = packet.items.findIndex(item => !drafts.has(item.id));
+          const firstUnanswered = queue.findIndex(item => !drafts.has(item.id));
           position = firstUnanswered === -1 ? 0 : firstUnanswered;
           render();
           persist();
-          say(`Loaded ${drafts.size} of ${packet.items.length} answers.`);
+          say(`Loaded ${drafts.size} of ${queue.length} answers.`);
           $('request-position').focus();
         } catch {
           say('Could not load this file. It must contain valid answers for this annotation packet.', true);

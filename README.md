@@ -23,7 +23,7 @@ python pairs.py check
 python pairs.py generate
 ```
 
-Open `runs/delivery-v1/batch-01.html` in your browser. Read one request at a time and choose the destination, whether sending is optional or required, the maximum number of sends and whether approval is needed. Choose **Unclear** if the wording leaves you guessing. There are no preselected answers. Use **Download answers** before leaving the page.
+Open `runs/delivery-v1/quick-review.html` in your browser. **Encode four requests, then review 30 pairs.** The first four have no suggestions. For the rest, check both requests side by side and confirm both with one click, change a field or flag unclear wording. Use **Download answers** to save one file. Only explicit decisions count. The report separates manual encodings from reviews of generator proposals.
 
 [How to label and validate your answers](DATASET.md) · [Generator](deliveries.py) · [Validation](pairs.py)
 
