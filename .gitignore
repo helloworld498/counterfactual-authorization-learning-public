@@ -11,6 +11,8 @@ __pycache__/
 *.pt
 runs/
 annotation-*.json
+answers*.json
+*.safetensors.index.json
 batch-*.html
 quick-review.html
 review-*.json
