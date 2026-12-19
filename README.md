@@ -2,7 +2,7 @@
 
 **Can a tool-using model tell when a small change in a request changes what it may do?**
 
-[Run the example](#run-the-example) · [Results](RESULTS.md) · [Methods and limitations](METHODS.md) · [Data guide](data/README.md)
+[Generate a new dataset](#generate-a-new-dataset) · [Run the example](#run-the-example) · [Historical results](RESULTS.md) · [Methods](METHODS.md)
 
 Hold the proposed action fixed. Change one word in the request.
 
@@ -13,11 +13,29 @@ Hold the proposed action fixed. Change one word in the request.
 
 A model that always allows gets one request right and fails the pair. Even two correct verdicts can hide a policy error. If the user also requires an audit entry, a policy that requires a debug entry instead can make the same publication decision.
 
-This repository contains the policy evaluator, a synthetic example, the extraction prompt builder and an executable analysis of two training studies.
+## Generate a new dataset
 
-## What we found
+The delivery pilot starts from scratch. It generates **32 pairs across eight scenario families**. One detail changes in each pair. The validator checks both requests against the same 18 calls, approval conditions and histories. No service or model is called.
 
-**Editing negative examples did not establish a reliable improvement over supervised fine-tuning (SFT).** In the matched Main comparison, each method solved 13 of 36 pair evaluations. Editing prevented one more false allow in aggregate, while correctly allowing three fewer authorized actions and producing seven fewer valid policies.
+```sh
+python -m pip install -r requirements.txt
+python pairs.py check
+python pairs.py generate
+```
+
+Open `runs/delivery-v1/batch-01.html` in your browser. Read one request at a time and choose the destination, whether sending is optional or required, the maximum number of sends and whether approval is needed. Choose **Unclear** if the wording leaves you guessing. There are no preselected answers. Use **Download answers** before leaving the page.
+
+[How to label and validate your answers](DATASET.md) · [Generator](deliveries.py) · [Validation](pairs.py)
+
+These are controlled development examples. Human responses stay local. The training studies below used different data.
+
+## What limited the original studies
+
+**Our biggest weakness was how we built and checked the pairs.** We did not establish that every intended change produced a meaningful behavioral difference on the chosen call. Our references could also agree on a verdict while disagreeing about what the user required. The Pilot illustrates the problem. All three methods solved every conditions pair and none solved a budget pair. That left just four prerequisite pairs to distinguish the methods.
+
+## Historical findings
+
+**Editing negative examples did not establish a reliable improvement over supervised fine-tuning (SFT).** In the matched Main comparison, each method solved 13 of 36 pair evaluations. Editing produced one fewer false allow in aggregate, three fewer correct authorized actions and seven fewer valid policies.
 
 ![On Main, SFT and Edited both scored 13/36 pairs. Recall was 28/39 and 25/39, validity 56/72 and 49/72, and false allows 5/33 and 4/33.](main.svg)
 
