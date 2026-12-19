@@ -22,3 +22,21 @@ jobs:
       - run: python pairs.py generate
       - run: python pairs.py generate --full --out runs/blank
       - run: python analyze.py --check
+
+  training-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - run: python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r requirements-train.txt
+      - run: python -m unittest discover -s tests -p "test_train*.py" -v
+      - run: python train.py --smoke --out runs/smoke

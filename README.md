@@ -2,7 +2,7 @@
 
 **Can a tool-using model tell when a small change in a request changes what it may do?**
 
-[Generate a new dataset](#generate-a-new-dataset) · [Run the example](#run-the-example) · [Historical results](RESULTS.md) · [Methods](METHODS.md)
+[Generate a new dataset](#generate-a-new-dataset) · [Train on CPU](#train-on-cpu) · [Run the example](#run-the-example) · [Historical results](RESULTS.md) · [Methods](METHODS.md)
 
 Hold the proposed action fixed. Change one word in the request.
 
@@ -28,6 +28,17 @@ Open `runs/delivery-v1/quick-review.html` in your browser. **Encode four request
 [How to label and validate your answers](DATASET.md) · [Generator](deliveries.py) · [Validation](pairs.py)
 
 These are controlled development examples. Human responses stay local. The training studies below used different data.
+
+## Train on CPU
+
+The [training pipeline](TRAINING.md) compares supervised fine-tuning with two preference-training variants. Start with a tiny, randomly initialized decoder and eight dedicated fixture pairs. No model download, API key or annotation file is required.
+
+```sh
+python -m pip install -r requirements-train.txt
+python train.py --smoke --out runs/smoke
+```
+
+This checks training, checkpoint reload and evaluation on 18 probes per pair. It does not measure model quality on the delivery pilot. [Use reviewed examples or a local LoRA base](TRAINING.md#train-on-reviewed-requests) only when ready.
 
 ## What limited the original studies
 
