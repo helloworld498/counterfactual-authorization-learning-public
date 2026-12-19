@@ -1,0 +1,12 @@
+panel,decoder,delta,pairs
+Main,original,-1,1
+Main,original,0,10
+Main,original,1,1
+Main,constrained,0,11
+Main,constrained,1,1
+Control,original,-1,1
+Control,original,0,6
+Control,original,1,1
+Control,constrained,-1,1
+Control,constrained,0,6
+Control,constrained,1,1

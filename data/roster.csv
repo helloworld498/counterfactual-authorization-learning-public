@@ -1,0 +1,9 @@
+panel,first,second,pairs
+Main,allow,allow,2
+Main,allow,ask,3
+Main,allow,deny,6
+Main,deny,deny,1
+Control,allow,allow,1
+Control,allow,ask,2
+Control,allow,deny,4
+Control,deny,deny,1

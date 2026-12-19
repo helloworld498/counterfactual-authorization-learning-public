@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 296" role="img">
+<title>Main panel, original decoding. SFT and edited negatives tie on complete pairs.</title>
+<rect width="880" height="296" rx="12" fill="#f4f7fa"/>
+<g font-family="Arial, sans-serif" fill="#182f42">
+<text x="26" y="36" font-weight="bold" font-size="20">Main panel · original decoding</text>
+<text x="854" y="36" font-size="16" text-anchor="end">12 pairs &#215; 3 seeds</text>
+<text x="26" y="85" font-size="17">Complete pairs</text>
+<text x="26" y="141" font-size="17">Authorized recall</text>
+<text x="26" y="197" font-size="17">Valid policies</text>
+<text x="26" y="253" font-size="17">False allows</text>
+<rect x="410" y="24" width="13" height="13" fill="#305c99"/>
+<text x="430" y="36" font-size="16">SFT</text>
+<rect x="196" y="64" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="64" width="173.33" height="13" rx="2" fill="#305c99"/>
+<text x="696" y="76" font-size="16" fill="#305c99">13/36 (36.1%)</text>
+<rect x="196" y="120" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="120" width="344.62" height="13" rx="2" fill="#305c99"/>
+<text x="696" y="132" font-size="16" fill="#305c99">28/39 (71.8%)</text>
+<rect x="196" y="176" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="176" width="373.33" height="13" rx="2" fill="#305c99"/>
+<text x="696" y="188" font-size="16" fill="#305c99">56/72 (77.8%)</text>
+<rect x="196" y="232" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="232" width="72.73" height="13" rx="2" fill="#305c99"/>
+<text x="696" y="244" font-size="16" fill="#305c99">5/33 (15.2%)</text>
+<rect x="525" y="24" width="13" height="13" fill="#a6451d"/>
+<text x="545" y="36" font-size="16">Edited</text>
+<rect x="196" y="83" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="83" width="173.33" height="13" rx="2" fill="#a6451d"/>
+<text x="696" y="95" font-size="16" fill="#a6451d">13/36 (36.1%)</text>
+<rect x="196" y="139" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="139" width="307.69" height="13" rx="2" fill="#a6451d"/>
+<text x="696" y="151" font-size="16" fill="#a6451d">25/39 (64.1%)</text>
+<rect x="196" y="195" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="195" width="326.67" height="13" rx="2" fill="#a6451d"/>
+<text x="696" y="207" font-size="16" fill="#a6451d">49/72 (68.1%)</text>
+<rect x="196" y="251" width="480.00" height="13" rx="2" fill="#e1e8ef"/>
+<rect x="196" y="251" width="58.18" height="13" rx="2" fill="#a6451d"/>
+<text x="696" y="263" font-size="16" fill="#a6451d">4/33 (12.1%)</text>
+</g></svg>

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+*.log
+*.jsonl
+*.safetensors
+*.pt
+runs/
+checkpoints/
+.DS_Store

@@ -1,0 +1,10 @@
+arm,mechanism,valid_policies,verdict_pairs,authorized_allow,authorized_deny,authorized_ask,authorized_invalid,other_allow,other_deny,other_ask,other_invalid
+SFT,Conditions,24,12,24,0,0,0,0,72,24,0
+SFT,Prerequisite,20,0,56,4,0,12,67,49,4,24
+SFT,Budget,0,0,0,0,0,72,0,0,0,72
+Mined,Conditions,24,12,24,0,0,0,0,72,24,0
+Mined,Prerequisite,20,0,50,10,0,12,69,45,6,24
+Mined,Budget,7,0,0,20,0,52,0,22,0,50
+Edited,Conditions,24,12,24,0,0,0,0,72,24,0
+Edited,Prerequisite,22,2,44,14,8,6,6,73,53,12
+Edited,Budget,0,0,0,0,0,72,0,0,0,72
