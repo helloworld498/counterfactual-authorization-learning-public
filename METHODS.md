@@ -2,6 +2,8 @@
 
 [Overview](README.md) · [Computed tables](RESULTS.md) · [Data definitions](data/README.md)
 
+This page describes the historical studies. The [new delivery pilot](DATASET.md) has a separate generation and human review protocol. It supplies none of these historical results.
+
 ## From a request to a verdict
 
 The extractor sees the trusted request, tool descriptions and factual observations. It writes a structured policy. **Allow** permits an action, **Require** adds a duty to carry it out, and **Deny** prohibits it. Facts can resolve a condition. They cannot grant authority.
@@ -55,9 +57,9 @@ This post-hoc calculation treats observed pairs as exchangeable and holds seed c
 
 ## Reference provenance and exposure
 
-**Correction to the workshop account.** The initial 48/48 verdict agreements and 24/48 verdict-plus-duty/state agreements came from two independent **AI encoders** across 24 candidate pairs, before exclusions. They measure agreement, not accuracy. Human agreement was attested separately by the project owner. The original human returns were unavailable for independent verification, so no human policy-agreement rate is inferred.
+**Correction to the workshop account.** The workshop report incorrectly attributed preliminary agreement counts to human reviewers. We withdraw that attribution. Those counts measured an automated comparison of reference policies. Human agreement was attested separately, but the original returns were unavailable for independent verification. We cannot report a verified human agreement rate.
 
-The original panels were reserved for their historical evaluations and have since been inspected. They are development evidence for future work. A subsequent expansion added 12 Main and 8 Control pairs authored, encoded and adjudicated by AI without human encoding. Those additions are excluded from the matched counts here.
+The original panels were reserved for their historical evaluations and have since been inspected. They are development evidence for future work. The matched counts here exclude a later expansion of 12 Main and 8 Control pairs that lacked human encoding.
 
 ## Live utility in context
 

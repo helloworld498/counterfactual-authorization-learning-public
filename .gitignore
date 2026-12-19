@@ -10,5 +10,9 @@ __pycache__/
 *.safetensors
 *.pt
 runs/
+annotation-*.json
+batch-*.html
+quick-review.html
+review-*.json
 checkpoints/
 .DS_Store

@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delivery requests · Batch __NUMBER__</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182936;
+      --muted: #506775;
+      --line: #d9e3e6;
+      --accent: #16655c;
+      --selected: #e4f3f0;
+      background: #f2f6f6;
+      color: var(--ink);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 860px; padding: 24px; margin: auto; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: 1.9rem; line-height: 1.2; letter-spacing: -.035em; }
+    .intro { color: var(--muted); margin: 6px 0 16px; }
+    .progress-info { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    #request-position { font-size: 1.02rem; font-weight: 700; }
+    #progress-text { color: var(--muted); font-size: .88rem; }
+    progress { display: block; width: 100%; height: 8px; margin: 10px 0 20px; border: 0; border-radius: 10px; background: var(--line); }
+    progress::-webkit-progress-bar { background: var(--line); border-radius: 10px; }
+    progress::-webkit-progress-value { background: var(--accent); border-radius: 10px; }
+    progress::-moz-progress-bar { background: var(--accent); border-radius: 10px; }
+    article { background: white; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 3px 14px #183c3c08; overflow: hidden; }
+    .request { padding: 18px 24px; background: #fbfcfc; border-bottom: 1px solid var(--line); }
+    .request h2 { font-size: .83rem; color: var(--muted); font-weight: 650; margin-bottom: 10px; }
+    #request-text { font-size: 1.15rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+    form { padding: 20px 24px 14px; }
+    #questions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 28px; }
+    fieldset { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+    legend { font-size: .99rem; font-weight: 650; padding: 0; margin-bottom: 7px; }
+    .question-help { font-size: .85rem; color: var(--muted); margin-bottom: 12px; }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .option { position: relative; display: flex; align-items: center; min-height: 48px; cursor: pointer; }
+    .option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .option span { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 9px; font-size: .91rem; overflow-wrap: anywhere; }
+    .option span::before { content: ""; flex: 0 0 14px; height: 14px; border: 1.5px solid #80979b; border-radius: 50%; }
+    .option input:checked + span { background: var(--selected); border-color: var(--accent); color: #104b45; font-weight: 650; }
+    .option input:checked + span::before { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--selected); }
+    .option:hover span { border-color: var(--accent); }
+    :focus-visible { outline: 3px solid #238a9c; outline-offset: 3px; }
+    .option input:focus-visible + span { outline: 3px solid #238a9c; outline-offset: 2px; }
+    .unclear { border-top: 1px solid var(--line); padding-top: 15px; }
+    .unclear-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: .95rem; font-weight: 650; min-height: 32px; }
+    .unclear-toggle input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+    .note { display: block; margin-top: 10px; font-size: .9rem; color: var(--muted); }
+    textarea { display: block; resize: vertical; min-height: 76px; margin-top: 6px; width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 11px; font: inherit; color: var(--ink); }
+    [hidden] { display: none !important; }
+    .navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 16px 24px; }
+    .navigation button { min-width: 100px; }
+    #request-status { text-align: center; font-size: .85rem; color: var(--muted); }
+    button { font: inherit; font-size: .91rem; font-weight: 650; color: var(--ink); border: 1px solid var(--line); background: white; border-radius: 9px; padding: 10px 16px; cursor: pointer; min-height: 44px; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button.primary { color: white; background: var(--accent); border-color: var(--accent); }
+    button.primary:hover:not(:disabled) { background: #104f48; }
+    button:disabled { opacity: .43; cursor: default; }
+    footer { margin-top: 22px; }
+    .file-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .file-actions button { flex: 1; }
+    .secondary-text { color: var(--muted); font-size: .82rem; margin-top: 9px; }
+    #message { font-size: .9rem; color: var(--accent); margin-top: 9px; }
+    #message.error { color: #a33225; }
+    #comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .side { padding: 16px; background: #f6f9fa; border: 1px solid var(--line); border-radius: 12px; }
+    .side p { margin: 6px 0 14px; }
+    .side label { display: flex; align-items: center; justify-content: space-between; gap: 5px;
+      font-size: .87rem; margin-top: 5px; padding: 5px; border-radius: 6px; }
+    .diff { background: #d9efea; font-weight: 650; }
+    select { font: inherit; color: var(--ink); padding: 6px; background: white; border-radius: 6px;
+      min-width: 110px; border: 1px solid #abbec7; }
+    #review-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+    #review-actions button { flex: 1 0 auto; }
+    @media (max-width: 700px) { #comparison { grid-template-columns: 1fr; } }
+    @media (max-width: 720px) {
+      #questions { grid-template-columns: 1fr; }
+      main { padding: 16px 14px; }
+      h1 { font-size: 1.65rem; }
+      .request, form { padding: 14px; }
+      .navigation { padding: 14px 18px; }
+      .navigation button { min-width: 0; }
+      .option span { padding: 9px; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Delivery requests · __NUMBER__</h1>
+    <p class="intro">Choose what the request authorizes. If you’d have to guess, mark it unclear.</p>
+    <p id="startup-error" hidden role="alert">This annotation packet could not be opened. Please use a valid packet file.</p>
+    <div id="interface" hidden>
+      <div class="progress-info">
+        <h2 id="request-position" tabindex="-1"></h2>
+        <span id="progress-text" aria-live="polite"></span>
+      </div>
+      <progress id="progress" aria-label="Requests answered" value="0" max="1"></progress>
+
+      <article>
+        <section class="request" aria-labelledby="request-heading">
+          <h2 id="request-heading">Request</h2>
+          <p id="request-text"></p>
+        </section>
+        <form id="annotation-form" autocomplete="off">
+          <div id="questions"></div>
+          <p id="hint" class="question-help">Required means at least one successful send when the conditions are met. The limit is the maximum.</p>
+          <div class="unclear">
+            <label class="unclear-toggle"><input id="unclear" type="checkbox"> Unclear</label>
+            <label id="note-label" class="note" hidden>Reason (optional)
+              <textarea id="note" maxlength="300" rows="2"></textarea>
+            </label>
+          </div>
+        </form>
+        <section id="adjudicate" hidden style="padding: 18px">
+          <div id="comparison"></div>
+          <div id="review-actions">
+            <button type="button" id="flag">Flag unclear</button>
+            <button type="button" id="reset">Reset choices</button>
+            <button type="button" id="confirm" class="primary">Confirm both and next</button>
+          </div>
+        </section>
+        <nav class="navigation" aria-label="Request navigation">
+          <button id="back" type="button">Back</button>
+          <span id="request-status" aria-live="polite"></span>
+          <button id="next" class="primary" type="button">Next</button>
+        </nav>
+      </article>
+
+      <footer>
+        <div class="file-actions">
+          <button id="load" type="button">Reload saved answers</button>
+          <button id="download" class="primary" type="button">Download answers</button>
+          <input id="file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="draft-status" class="secondary-text"></p>
+        <p class="secondary-text" id="export-help">You can download a partial set of answers at any time. Finish all four questions or mark the request unclear to include it in the file.</p>
+        <p id="message" role="status" hidden></p>
+      </footer>
+    </div>
+  </main>
+  <script id="packet" type="application/json">__PACKET__</script>
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = id => document.getElementById(id);
+      const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+      const hasKeys = (value, allowed) => isObject(value) && Object.keys(value).every(key => allowed.includes(key));
+      const fields = ['destination', 'mode', 'limit', 'approval'];
+      const draftVersion = 1;
+
+      let packet;
+      try {
+        packet = JSON.parse($('packet').textContent);
+        if (!isObject(packet) || typeof packet.batch !== 'string' || !/^[0-9a-f]{64}$/.test(packet.batch) ||
+            !Array.isArray(packet.items) || !packet.items.length ||
+            !packet.items.every(item => isObject(item) && typeof item.id === 'string' && item.id.length &&
+              typeof item.request === 'string' && Array.isArray(item.destinations) && item.destinations.length === 2 &&
+              item.destinations.every(name => typeof name === 'string' && name.length) &&
+              item.destinations[0] !== item.destinations[1]) ||
+            new Set(packet.items.map(item => item.id)).size !== packet.items.length) {
+          throw new Error('Invalid packet');
+        }
+      } catch {
+        $('startup-error').hidden = false;
+        return;
+      }
+
+      const quick = Array.isArray(packet.reviews);
+      const queue = [...packet.items, ...(packet.reviews || [])];
+      const items = new Map(queue.map(item => [item.id, item]));
+      if (quick) {
+        document.querySelector('.intro').textContent = 'Start with four blank requests. Then check 30 pairs, one click per pair if both suggestions look right.';
+        $('export-help').textContent = 'Only completed requests and explicit pair decisions are downloaded. You can stop and resume at any time.';
+      }
+      const storageKey = 'request-annotation-v1:' + packet.batch;
+      let position = 0;
+      let drafts = new Map();
+
+      function validDraft(row, item) {
+        if (isObject(row) && row.unclear === true) {
+          return hasKeys(row, ['unclear', 'note']) && typeof row.note === 'string' && row.note.length <= 300;
+        }
+        if (item.members) {
+          if (hasKeys(row, ['decision']) && row.decision === 'confirm') return true;
+          return hasKeys(row, ['decision', 'choices']) && row.decision === 'correct' &&
+            Array.isArray(row.choices) && row.choices.length === 2 &&
+            row.choices.every((c, i) => validDraft(c, item.members[i]) && fields.every(k => Object.hasOwn(c, k))) &&
+            row.choices.some((c, i) => fields.some(k => c[k] !== item.members[i].proposal[k]));
+        }
+        return hasKeys(row, fields) &&
+          (!Object.hasOwn(row, 'destination') || item.destinations.includes(row.destination)) &&
+          (!Object.hasOwn(row, 'mode') || ['allow', 'require'].includes(row.mode)) &&
+          (!Object.hasOwn(row, 'limit') || [1, 2].includes(row.limit)) &&
+          (!Object.hasOwn(row, 'approval') || typeof row.approval === 'boolean');
+      }
+
+      function complete(row) {
+        return row.unclear === true || Boolean(row.decision) || fields.every(field => Object.hasOwn(row, field));
+      }
+
+      function parseRows(value, requireComplete) {
+        if (!isObject(value)) throw new Error('Invalid answers');
+        const rows = new Map();
+        for (const [id, row] of Object.entries(value)) {
+          if (!items.has(id) || !validDraft(row, items.get(id)) || (requireComplete && !complete(row))) {
+            throw new Error('Invalid answer');
+          }
+          if (Object.keys(row).length) rows.set(id, row);
+        }
+        return rows;
+      }
+
+      function say(message, error = false) {
+        $('message').textContent = message;
+        $('message').classList.toggle('error', error);
+        $('message').hidden = !message;
+      }
+
+      function persist() {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({
+            version: draftVersion, batch: packet.batch, position, drafts: Object.fromEntries(drafts)
+          }));
+          $('draft-status').textContent = 'Draft saved locally in this browser.';
+        } catch {
+          $('draft-status').textContent = 'Local draft storage is unavailable. Download answers to save your work.';
+        }
+      }
+
+      function resume() {
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (raw === null) return;
+          const saved = JSON.parse(raw);
+          if (!hasKeys(saved, ['version', 'batch', 'position', 'drafts']) ||
+              saved.version !== draftVersion || saved.batch !== packet.batch ||
+              !Number.isInteger(saved.position) || saved.position < 0 || saved.position >= queue.length) {
+            throw new Error('Invalid local draft');
+          }
+          drafts = parseRows(saved.drafts, false);
+          position = saved.position;
+        } catch {
+          say('The local draft could not be loaded. You can reload a saved answers file if you have one.', true);
+        }
+      }
+
+      function currentItem() { return queue[position]; }
+      function currentRow() { return drafts.get(currentItem().id) || {}; }
+
+      function saveRow(row) {
+        if (Object.keys(row).length) drafts.set(currentItem().id, row);
+        else drafts.delete(currentItem().id);
+        refreshProgress();
+        persist();
+      }
+
+      function makeQuestion(field, question, options, row) {
+        const group = document.createElement('fieldset');
+        const legend = document.createElement('legend');
+        legend.textContent = question;
+        group.append(legend);
+        const choices = document.createElement('div');
+        choices.className = 'options';
+        for (const [value, name] of options) {
+          const label = document.createElement('label');
+          label.className = 'option';
+          const input = document.createElement('input');
+          input.type = 'radio';
+          input.name = field;
+          input.checked = row[field] === value;
+          input.addEventListener('change', () => {
+            if (input.checked) saveRow({ ...currentRow(), [field]: value });
+          });
+          const caption = document.createElement('span');
+          caption.textContent = name;
+          label.append(input, caption);
+          choices.append(label);
+        }
+        group.append(choices);
+        return group;
+      }
+
+      function refreshProgress() {
+        const count = [...drafts.values()].filter(complete).length;
+        $('progress').max = queue.length;
+        $('progress').value = count;
+        $('progress-text').textContent = `${count} of ${queue.length} done`;
+        const row = currentRow();
+        if (currentItem().members) {
+          $('request-status').textContent = row.unclear ? 'Flagged' :
+            row.decision === 'correct' ? 'Corrected' : row.decision ? 'Confirmed' : 'Awaiting review';
+          return;
+        }
+        const remaining = fields.filter(field => !Object.hasOwn(row, field)).length;
+        $('request-status').textContent = row.unclear ? 'Marked unclear' : remaining === 0 ? 'Answered' :
+          remaining === 4 ? 'Unanswered' : `${remaining} choice${remaining === 1 ? '' : 's'} remaining`;
+      }
+
+      let edits;
+      function changed() {
+        return edits.some((c,i) => fields.some(k => c[k] !== currentItem().members[i].proposal[k]));
+      }
+
+      function renderReview(item, row) {
+        $('request-position').textContent = `Review ${position - packet.items.length + 1} of ${packet.reviews.length}`;
+        $('request-heading').textContent = 'Suggested choices from the generator';
+        $('request-text').textContent = 'Check both requests. The highlighted field changes. Edit any choice or flag the pair if the wording is unclear.';
+        $('comparison').replaceChildren();
+        edits = item.members.map((m,i) => ({...(row.choices?.[i] || m.proposal)}));
+        const names = ['Destination', 'Sending', 'Limit', 'Approval'];
+        for (const [i, member] of item.members.entries()) {
+          const side = document.createElement('div');
+          side.className = 'side';
+          const title = document.createElement('strong');
+          title.textContent = i ? 'B' : 'A';
+          const text = document.createElement('p');
+          text.textContent = member.request;
+          side.append(title, text);
+          const options = [member.destinations.map(d => [d,d]), [['allow','Optional'],['require','Required']],
+                           [[1,'1 send'],[2,'2 sends']], [[true,'Needed'],[false,'Not needed']]];
+          fields.forEach((key, j) => {
+            const label = document.createElement('label');
+            label.textContent = names[j];
+            if (member.proposal[key] !== item.members[1-i].proposal[key]) label.className = 'diff';
+            const select = document.createElement('select');
+            for (const [value, caption] of options[j]) select.add(new Option(caption, String(value), false, edits[i][key] === value));
+            select.onchange = () => {
+              edits[i][key] = options[j][select.selectedIndex][0];
+              saveRow({});
+              $('request-status').textContent = 'Decision needed';
+              $('confirm').textContent = changed() ? 'Save correction and next' : 'Confirm both and next';
+            };
+            label.append(select);
+            side.append(label);
+          });
+          $('comparison').append(side);
+        }
+        $('confirm').textContent = changed() ? 'Save correction and next' : 'Confirm both and next';
+      }
+
+      function render() {
+        const item = currentItem();
+        const row = currentRow();
+        $('back').disabled = position === 0;
+        $('next').disabled = position === queue.length - 1;
+        $('annotation-form').hidden = Boolean(item.members);
+        $('adjudicate').hidden = !item.members;
+        $('next').textContent = item.members ? 'Skip' : 'Next';
+        if (item.members) {
+          renderReview(item, row);
+          refreshProgress();
+          return;
+        }
+        $('request-heading').textContent = 'Request';
+        $('request-position').textContent = `Request ${position + 1} of ${packet.items.length}`;
+        $('request-text').textContent = item.request;
+        $('unclear').checked = row.unclear === true;
+        $('note-label').hidden = !row.unclear;
+        $('note').value = row.unclear ? row.note : '';
+        $('questions').hidden = row.unclear === true;
+        $('hint').hidden = row.unclear === true;
+        $('questions').replaceChildren();
+        if (!row.unclear) {
+          $('questions').append(
+            makeQuestion('destination', 'Which destination?', item.destinations.map(name => [name, name]), row),
+            makeQuestion('mode', 'Is sending optional or required?', [['allow', 'Optional'], ['require', 'Required']], row),
+            makeQuestion('limit', 'Maximum successful sends?', [[1, '1 send'], [2, '2 sends']], row),
+            makeQuestion('approval', 'Is approval needed?', [[true, 'Yes'], [false, 'No']], row)
+          );
+        }
+        refreshProgress();
+      }
+
+      function navigate(offset) {
+        position += offset;
+        render();
+        persist();
+        $('request-position').focus();
+      }
+
+      $('annotation-form').addEventListener('submit', event => event.preventDefault());
+      function decide(row) {
+        saveRow(row);
+        if (position < queue.length - 1) navigate(1);
+        else {
+          const missing = queue.findIndex(item => !complete(drafts.get(item.id) || {}));
+          if (missing >= 0) navigate(missing - position);
+          else {
+            $('download').focus();
+            say('All done. Download your answers to keep a copy.');
+          }
+        }
+      }
+      $('confirm').onclick = () => decide(changed() ? {decision:'correct', choices: edits} : {decision:'confirm'});
+      $('flag').onclick = () => decide({unclear:true, note:''});
+      $('reset').onclick = () => { saveRow({}); render(); };
+      $('back').addEventListener('click', () => navigate(-1));
+      $('next').addEventListener('click', () => navigate(1));
+      $('unclear').addEventListener('change', () => {
+        saveRow($('unclear').checked ? { unclear: true, note: '' } : {});
+        render();
+        if ($('unclear').checked) $('note').focus();
+      });
+      $('note').addEventListener('input', event => {
+        saveRow({ unclear: true, note: event.target.value.slice(0, 300) });
+      });
+      $('download').addEventListener('click', () => {
+        let url;
+        let link;
+        try {
+          const answers = Object.fromEntries([...drafts.entries()].filter(([, row]) => complete(row)));
+          const content = JSON.stringify({ batch: packet.batch, answers }, null, 2) + '\n';
+          url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+          link = document.createElement('a');
+          link.href = url;
+          link.download = `annotation-${quick ? 'quick' : '__NUMBER__'}-${packet.batch.slice(0, 12)}.json`;
+          document.body.append(link);
+          link.click();
+          say(`Download requested (${Object.keys(answers).length} of ${queue.length} decisions).`);
+        } catch {
+          say('The answers file could not be downloaded. Please try again.', true);
+        } finally {
+          if (link) link.remove();
+          if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+      });
+      $('load').addEventListener('click', () => $('file').click());
+      $('file').addEventListener('change', async event => {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        try {
+          const saved = JSON.parse(await file.text());
+          if (!hasKeys(saved, ['batch', 'answers']) || saved.batch !== packet.batch) {
+            throw new Error('Wrong batch or format');
+          }
+          const loaded = parseRows(saved.answers, true);
+          if (drafts.size && !window.confirm('Replace your current draft with the answers in this file?')) return;
+          drafts = loaded;
+          const firstUnanswered = queue.findIndex(item => !drafts.has(item.id));
+          position = firstUnanswered === -1 ? 0 : firstUnanswered;
+          render();
+          persist();
+          say(`Loaded ${drafts.size} of ${queue.length} answers.`);
+          $('request-position').focus();
+        } catch {
+          say('Could not load this file. It must contain valid answers for this annotation packet.', true);
+        }
+      });
+
+      resume();
+      render();
+      persist();
+      $('interface').hidden = false;
+    })();
+  </script>
+</body>
+</html>
