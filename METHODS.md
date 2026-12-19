@@ -74,4 +74,6 @@ An agent that fails to finish can also prevent the attacker from reaching the be
 
 ## What would change the conclusion?
 
+The [offline controls](CONTROLS.md) support new comparisons on independently supplied data. They export matched training inputs and score external predictions. All results reported here predate those tools.
+
 Freeze a new, adequately powered set of independently authored cases and obtain human adjudication of which action, arguments and authority each duty binds. Separate related scenarios before splitting. Compare against a prompted extractor on the same backbone and a hard-negative control matched for edit distance, length, difficulty and exposure. Specify the primary pair metric, grouping unit, recall and validity safeguards before collecting outputs. These tests remain open.

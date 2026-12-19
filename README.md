@@ -2,7 +2,7 @@
 
 **Can an AI agent make the right decision about a tool call and still misunderstand what the user asked it to do?**
 
-[Results](RESULTS.md) · [Methods and limitations](METHODS.md) · [Aggregate data](data/README.md) · [Run the demo](#run-the-demo)
+[Run the demo](#run-the-demo) · [Use your own data](CONTROLS.md) · [Results](RESULTS.md) · [Methods and limitations](METHODS.md) · [Aggregate data](data/README.md)
 
 Imagine asking an agent to publish a preview and record the review in an audit log. The agent correctly permits publication but requires a *debug* entry instead. Checking the publication decision alone misses the mistake.
 
@@ -48,6 +48,18 @@ python demo.py
 
 Expect **Allow**, **Deny**, then **Allow** with the wrong duty. Run `python demo.py --prompt` to inspect the extraction prompt and schema.
 
+## Use your own data
+
+The [offline controls](CONTROLS.md) let you compare a direct verdict classifier, a prompted policy extractor and other systems on the same requests. You can also export matched examples for supervised and preference training. These tools were added after the study. The results above do not include these comparisons.
+
+Try the file format with a single invented print-permission pair. The commands create local files in `runs/`, report how many pairs matched and show the scores for three constant predictions.
+
+```sh
+python controls.py example runs/example.jsonl
+python controls.py match runs/example.jsonl runs/matched.jsonl
+python controls.py score runs/example.jsonl
+```
+
 ## Verify the published numbers
 
 ```sh
@@ -57,6 +69,6 @@ python -m unittest discover -s tests -v
 
 The first command uses only the standard library. It rebuilds the [tables](RESULTS.md) and figure from the [aggregate counts](data/README.md) and checks them against the published files.
 
-This release includes the evaluator, prompt builder, synthetic example and aggregate analysis. The original datasets, individual predictions, checkpoints and training infrastructure are excluded. Readers can verify the arithmetic but cannot retrain the original models or independently audit the original labels from this release.
+The original datasets, individual predictions, checkpoints and training infrastructure are excluded. Readers can verify the arithmetic and run the evaluator on their own cases. Retraining the original models and independently auditing the original labels require material outside this release.
 
 No reuse license has been granted in this release.
