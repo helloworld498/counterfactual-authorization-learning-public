@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it using the metadata below."
+type: software
+title: "Counterfactual Authorization Learning"
+authors:
+  - name: "helloworld498"
+    website: "https://github.com/helloworld498"
+date-released: "2026-12-19"
+license: MIT
+repository-code: "https://github.com/helloworld498/counterfactual-authorization-learning-public"
+url: "https://github.com/helloworld498/counterfactual-authorization-learning-public"

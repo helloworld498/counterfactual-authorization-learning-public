@@ -73,4 +73,8 @@ The first command uses only the standard library. It rebuilds the [tables](RESUL
 
 The original datasets, individual predictions, checkpoints and training infrastructure are excluded. Readers can verify the arithmetic and run the evaluator on their own cases. Retraining the original models and independently auditing the original labels require material outside this release.
 
-No reuse license has been granted in this release.
+## License and citation
+
+The software and accompanying documentation are available under the [MIT License](LICENSE).
+
+If you use the evaluator or analysis code in your research, please cite [Counterfactual Authorization Learning](CITATION.cff). Include the commit you used so readers can reproduce your setup.
