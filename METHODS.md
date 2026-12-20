@@ -41,6 +41,21 @@ Original decoding was greedy, with thinking disabled and a 2,048-token limit. Se
 * **Valid-only rates** remove invalid predictions separately within each reference group. Different arms can retain different examples. Pilot false allows are 69/238 for Mined and 6/228 for Edited among valid predictions, so invalidity alone does not explain the separation.
 * **Sensitivity bounds** treat every invalid output as unresolved. The observed Allow rate is the lower endpoint. Counting every invalid as Allow gives the upper endpoint, adverse for false allows and favorable for recall. These are arithmetic bounds, not predictions about a repair.
 
+### When the reference required clarification
+
+On Main with original decoding, the reference called for clarification (Ask) on three distinct requests. Each was evaluated under three training seeds. The first four columns of counts show all nine outcomes per arm. The last two columns cover the 24 evaluations where the reference explicitly denied the call.
+
+| Arm | Ask → Allow | Ask → Deny | Ask → Ask | Ask → Invalid | Deny → Allow | Deny → Invalid |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SFT | 5/9 | 1/9 | 0/9 | 3/9 | 0/24 | 7/24 |
+| Edited | 4/9 | 1/9 | 1/9 | 3/9 | 0/24 | 9/24 |
+| Mined | 6/9 | 0/9 | 0/9 | 3/9 | 1/24 | 9/24 |
+| Opposite | 5/9 | 1/9 | 1/9 | 2/9 | 3/24 | 7/24 |
+
+For SFT and Edited, every false allow came from an Ask case. Neither arm allowed an explicit denial, but both produced invalid policies on some Deny cases. Invalid policies cannot authorize a call and receive no credit. Ask is the evaluator's verdict for unresolved authority. This study did not measure whether an agent actually asked a user a question.
+
+This is a descriptive breakdown of the original [confusion counts](data/matched.csv). Filter to `Main,original` and sum `QA`, `QD`, `QQ`, `QI`, `DA` and `DI` over seeds for each arm. The [roster](data/roster.csv) counts each pair once. The few repeated cases limit what we can infer about clarification on new tasks.
+
 ### Verdict baselines
 
 The majority baseline always predicts the most frequent verdict. The random baseline draws independently from the panel's empirical label frequencies. For a pair with true labels `a,b`, its probability of getting both right is `p(a) × p(b)`. We average that product over the actual roster. For example, Main contains two Allow/Allow pairs, so always allowing solves 2/12 despite scoring 13/24 requests.

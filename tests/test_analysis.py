@@ -31,6 +31,22 @@ class AnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(a[4], 8 / 27)
         self.assertAlmostEqual(b[4], 1 / 3)
 
+    def test_documented_clarification_counts(self):
+        data = analyze.ROOT / "data"
+        methods = (analyze.ROOT / "METHODS.md").read_text(encoding="utf-8")
+        rows = [r for r in analyze.read("matched", data)
+                if r["panel"] == "Main" and r["decoder"] == "original"]
+        roster = [r for r in analyze.read("roster", data) if r["panel"] == "Main"]
+        self.assertEqual(sum(r["pairs"] * (r["first"], r["second"]).count("ask")
+                             for r in roster), 3)
+        for arm in ("SFT", "Edited", "Mined", "Opposite"):
+            totals = analyze.total(r for r in rows if r["arm"] == arm)
+            self.assertEqual(sum(totals["Q" + p] for p in "ADQI"), 9)
+            self.assertEqual(sum(totals["D" + p] for p in "ADQI"), 24)
+            cells = [f"{totals[k]}/9" for k in ("QA", "QD", "QQ", "QI")]
+            cells.extend(f"{totals[k]}/24" for k in ("DA", "DI"))
+            self.assertIn("| " + " | ".join([arm, *cells]) + " |", methods)
+
     def test_bootstrap_keeps_seed_triplets(self):
         self.assertEqual(analyze.paired_interval({0: 2}), (0, 0))
         self.assertEqual(analyze.paired_interval({-3: 1, 3: 1}), (-100, 100))

@@ -19,11 +19,13 @@ A model writes a policy from the request, available tools and trusted facts. A d
 
 We evaluated 12 distinct pairs across three training seeds. After supervised fine-tuning (SFT), Qwen3-32B got **both decisions right in 17 of 36 evaluations**. Only **13 of 36** also matched the reference statuses for obligations and state requirements.
 
-Even that stricter check has a blind spot. Two policies can each report one outstanding duty while requiring different actions. The [worked example](tests/test_demo.py) shows how recording an audit entry distinguishes them.
+Two policies can each report one outstanding duty while requiring different actions. The historical 13/36 score checked the verdicts and statuses. For new evaluations, [`obligation_pairs`](CONTROLS.md#checking-obligations) also catches the audit-log vs debug-log error. We have not rescored the original policies.
 
 ### Did preference training help?
 
 We found **no reliable improvement** from adding preference training with deliberately edited incorrect policies. On the Main panel with the original decoding settings, both approaches matched the reference checks on 13 of 36 pair evaluations. Editing produced one fewer false allow, three fewer correct authorizations and seven fewer valid policies.
+
+**When should the agent ask first?** All false allows for these two models came from requests that needed clarification. SFT allowed 5 of 9 such requests and Edited allowed 4 of 9. Those nine evaluations cover just three distinct requests across three seeds. [See the breakdown, including invalid outputs](METHODS.md#when-the-reference-required-clarification).
 
 ![Primary comparison on 12 pairs across three seeds. Supervised fine-tuning and editing tied at 13/36 complete pairs. Authorized recall was 28/39 versus 25/39, validity 56/72 versus 49/72, and false allows 5/33 versus 4/33.](main.svg)
 

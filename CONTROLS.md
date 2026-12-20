@@ -59,8 +59,23 @@ The third command fits a CPU multinomial naive Bayes baseline using word counts 
 Compare reports with identical `panel` hashes. Record the model revision, prompts, decoding settings and seed separately. For a prompted baseline, use the same base model and decoding budget as the fine-tuned system.
 
 - Counts are `[numerator, denominator]`. A zero denominator means the metric is undefined.
-- `verdict_pairs` requires both decisions correct. `verdicts` counts individual requests. `status_pairs` additionally compares the sorted obligation and state status lists. It can miss a duty assigned to the wrong action and is unavailable for verdict-only systems.
+- `verdict_pairs` requires both decisions correct. `verdicts` counts individual requests. For extracted policies, use `obligation_pairs` to check the duties and state requirements behind those decisions.
 - Read `false_allows` on denied or unresolved requests together with `authorized_recall` on allowed requests and `valid` on all requests. Invalid outputs cannot allow anything.
+
+### Checking obligations
+
+Run `score` with `--mode policy` and a predictions file. Both policy metrics require the correct verdict on both requests. Invalid policies fail the pair. Verdict-only systems report `null` for both metrics.
+
+| Policy metric | What else must match on both requests? |
+| --- | --- |
+| `status_pairs` | The lists of obligation statuses and state statuses, sorted separately. |
+| `obligation_pairs` | Each status must belong to the matching required action or state specification. Missing, extra and duplicate requirements count. |
+
+For example, suppose a policy requires a debug log where the reference requires an audit log. Both entries are outstanding. The [regression test](tests/test_controls.py) gives the pair credit for `status_pairs` and zero for `obligation_pairs`.
+
+The [scorer](controls.py) compares the tool, argument and source constraints, conditions, prerequisites and limits of required actions. It also compares each state requirement's modality, target, property, constraint and dependencies. Renaming IDs or reordering rules leaves the comparison unchanged. The check is structural. Equivalent expressions written differently can disagree, and matching requirements do not prove that every other action is authorized correctly or that any duty was performed.
+
+This metric applies to new predictions. The original [results](RESULTS.md) and the status-based criteria for matching training alternatives below are unchanged. The aggregate CSVs cannot recover which action a predicted duty referred to.
 
 ## Build matched training inputs
 

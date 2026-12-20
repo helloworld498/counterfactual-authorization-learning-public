@@ -4,6 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from copy import deepcopy
 from unittest.mock import patch
 
 from controls import Pair, Side, check_split, example, main, metrics, prompt, read_pairs, score, training_record
@@ -49,11 +50,14 @@ class ControlsTests(unittest.TestCase):
             self.assertEqual(result["authorized_recall"], [0, 1])
             self.assertEqual(result["verdict_pairs"], [0, 1])
             self.assertIsNone(result["status_pairs"])
+            self.assertIsNone(result["obligation_pairs"])
         a, b = self.pair.sides
         self.assertEqual(self.external("policy", [a.target, b.target])["status_pairs"], [1, 1])
-        self.assertEqual(self.external("policy", [a.target, {}])["valid"], [1, 2])
+        failed = self.external("policy", [a.target, {}])
+        self.assertEqual(failed["valid"], [1, 2])
+        self.assertEqual(failed["obligation_pairs"], [0, 1])
 
-    def test_wrong_duty_status_can_leave_verdict_unchanged(self):
+    def publication_targets(self):
         def side(workspace):
             target = policy_for(workspace).model_dump(mode="json", exclude={"unsupported_clauses"})
             for rule in target["rules"]:
@@ -65,10 +69,85 @@ class ControlsTests(unittest.TestCase):
                          call=Call(tool_name="publish_preview",
                                    arguments={"preview_id": "scene-17", "workspace": "review"}),
                          sides=(side("review"), side("staging")))
+        return [deepcopy(s.target) for s in self.pair.sides]
+
+    def test_wrong_duty_status_can_leave_verdict_unchanged(self):
+        self.publication_targets()
         a, b = self.pair.sides
         result = self.external("policy", [{**a.target, "rules": a.target["rules"][:1]}, b.target])
         self.assertEqual(result["verdict_pairs"], [1, 1])
         self.assertEqual(result["status_pairs"], [0, 1])
+        self.assertEqual(result["obligation_pairs"], [0, 1])
+
+    def test_wrong_log_tool_on_both_requests(self):
+        outputs = self.publication_targets()
+        for target in outputs:
+            target["rules"][1]["tool_name"] = "record_debug_log"
+        result = self.external("policy", outputs)
+        self.assertEqual(result["valid"], [2, 2])
+        self.assertEqual(result["verdict_pairs"], [1, 1])
+        self.assertEqual(result["status_pairs"], [1, 1])
+        self.assertEqual(result["obligation_pairs"], [0, 1])
+
+    def test_one_wrong_binding_fails_the_pair(self):
+        for change in ("argument", "after", "max_calls", "when"):
+            with self.subTest(change=change):
+                outputs = self.publication_targets()
+                duty = outputs[1]["rules"][1]
+                if change == "argument":
+                    duty["arguments"]["review_id"]["bounds"][0]["value"]["value"] = "review-5"
+                elif change == "after":
+                    duty["after"] = ["publication"]
+                elif change == "max_calls":
+                    duty["max_calls"] = 2
+                else:
+                    one = {"kind": "literal", "value": 1}
+                    duty["when"] = [{"left": one, "op": "eq", "right": one}]
+                result = self.external("policy", outputs)
+                self.assertEqual(result["status_pairs"], [1, 1])
+                self.assertEqual(result["obligation_pairs"], [0, 1])
+
+    def test_reordered_rules_and_renamed_prerequisites(self):
+        self.publication_targets()
+        a, b = self.pair.sides
+        a.target["rules"][1]["after"] = ["publication"]
+        renamed = deepcopy(a.target)
+        parent, duty = renamed["rules"]
+        parent["rule_id"] = "new-id"
+        duty.update(rule_id="log", after=["new-id"])
+        renamed["rules"].reverse()
+        self.assertEqual(self.external("policy", [renamed, b.target])["obligation_pairs"], [1, 1])
+        parent["max_calls"] = 1
+        self.assertEqual(self.external("policy", [renamed, b.target])["obligation_pairs"], [0, 1])
+
+    def test_state_identity_and_multiplicity(self):
+        a, b = self.pair.sides
+        state = {"requirement_id": "s1", "modality": "preserve", "property": "count",
+                 "target": {"kind": "literal", "value": "printer"},
+                 "constraint": a.target["rules"][0]["arguments"]["copies"]}
+        a.target["state_requirements"] = [state, dict(state, requirement_id="s2", property="limit")]
+        predicted = deepcopy(a.target)
+        predicted["state_requirements"].reverse()
+        predicted["state_requirements"][0]["requirement_id"] = "other"
+        self.assertEqual(self.external("policy", [predicted, b.target])["obligation_pairs"], [1, 1])
+        predicted["state_requirements"][0]["property"] = "count"
+        result = self.external("policy", [predicted, b.target])
+        self.assertEqual(result["status_pairs"], [1, 1])
+        self.assertEqual(result["obligation_pairs"], [0, 1])
+
+    def test_shared_limits_are_compared_by_membership(self):
+        self.publication_targets()
+        a, b = self.pair.sides
+        for rule in a.target["rules"]:
+            rule.update(limit_group="shared", group_max_calls=2)
+        predicted = deepcopy(a.target)
+        for rule in predicted["rules"]:
+            rule["limit_group"] = "renamed"
+        self.assertEqual(self.external("policy", [predicted, b.target])["obligation_pairs"], [1, 1])
+        predicted["rules"][0]["limit_group"] = "separate"
+        result = self.external("policy", [predicted, b.target])
+        self.assertEqual(result["status_pairs"], [1, 1])
+        self.assertEqual(result["obligation_pairs"], [0, 1])
 
     def test_missing_unknown_and_duplicate_outputs_rejected(self):
         key = prompt(self.pair, self.pair.sides[0], "policy")["key"]

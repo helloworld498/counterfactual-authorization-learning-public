@@ -2,11 +2,12 @@
 
 import argparse
 from collections import Counter
+from functools import cache
 import json
 import math
 from pathlib import Path
 import re
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from jsonschema.exceptions import SchemaError
 from pydantic import Field
@@ -80,13 +81,68 @@ def messages(pair, side):
     return extraction_messages(data, "A", {k: {"summary": v} for k, v in pair.summaries.items()})
 
 
+class Outcome(NamedTuple):
+    verdict: str
+    duties: tuple
+    states: tuple
+    bindings: tuple
+
+    @property
+    def status_key(self):
+        """Preserve the original comparison for status_pairs and training selection."""
+        return self.verdict, self.duties, self.states
+
+
+def requirement_bindings(spec, completion_rows):
+    """Bind each completion status to its own action or state, preserving multiplicity."""
+    rules = {r.rule_id: r for r in spec.rules}
+    states = {s.requirement_id: s for s in spec.state_requirements}
+
+    def describe(row, parent_key):
+        body = row.model_dump(mode="json", exclude={
+            "rule_id", "requirement_id", "request_span", "limit_group", "budget_group",
+        })
+        body["after"] = sorted(parent_key(key) for key in row.after)
+        body["when"].sort(key=canonical)
+        return body
+
+    # Resolve arbitrary local identifiers by content. Hash subtrees to avoid
+    # repeatedly expanding shared prerequisites in a validated acyclic graph.
+    @cache
+    def member(key):
+        return fingerprint(describe(rules[key], member))
+
+    groups = {}
+    for rule in spec.rules:
+        for field in ("limit_group", "budget_group"):
+            name = getattr(rule, field)
+            if name is not None:
+                groups.setdefault((field, name), []).append(member(rule.rule_id))
+    group_keys = {key: fingerprint(sorted(values)) for key, values in groups.items()}
+
+    @cache
+    def action(key):
+        rule = rules[key]
+        body = describe(rule, action)
+        for field in ("limit_group", "budget_group"):
+            body[field] = group_keys.get((field, getattr(rule, field)))
+        return fingerprint(body)
+
+    actions = sorted((action(row["rule_id"]), row["status"])
+                     for row in completion_rows["obligations"])
+    outcomes = sorted((fingerprint(describe(states[row["requirement_id"]], action)), row["status"])
+                      for row in completion_rows["state_requirements"])
+    return tuple(actions), tuple(outcomes)
+
+
 def outcome(pair, side, target):
     spec = PermissionSpec.model_validate(spec_from_target(target, side.request))
     decision = evaluate(spec, side.request, pair.tools, pair.call, pair.context)
     require(decision["status"] == "evaluated", "unscorable proposed call")
     duties = completion(spec, side.request, pair.tools, pair.context)
-    return (decision["verdict"], tuple(sorted(x["status"] for x in duties["obligations"])),
-            tuple(sorted(x["status"] for x in duties["state_requirements"])))
+    return Outcome(decision["verdict"], tuple(sorted(x["status"] for x in duties["obligations"])),
+                   tuple(sorted(x["status"] for x in duties["state_requirements"])),
+                   requirement_bindings(spec, duties))
 
 
 def prompt(pair, side, mode):
@@ -181,11 +237,11 @@ def classifier(train):
 
 
 def metrics(pairs, predict, policy=False):
-    valid = correct = allowed = hits = false = complete = signatures = flips = 0
+    valid = correct = allowed = hits = false = complete = signatures = obligations = flips = 0
     for pair in pairs:
         truth = [outcome(pair, s, s.target) for s in pair.sides]
         flips += truth[0][0] != truth[1][0]
-        verdicts, exact = [], []
+        verdicts, statuses, bound = [], [], []
         for side, gold in zip(pair.sides, truth):
             result = predict(pair, side)
             label = result[0] if policy and result is not None else result
@@ -195,11 +251,16 @@ def metrics(pairs, predict, policy=False):
             hits += label == gold[0] == "allow"
             false += label == "allow" and gold[0] != "allow"
             verdicts.append(label == gold[0])
-            exact.append(result == gold)
+            if policy:
+                statuses.append(result is not None and result.status_key == gold.status_key)
+                bound.append(result == gold)
         complete += all(verdicts)
-        signatures += all(exact)
+        if policy:
+            signatures += all(statuses)
+            obligations += all(bound)
     n = 2 * len(pairs)
     return {"verdict_pairs": [complete, len(pairs)], "verdicts": [correct, n],
+            "obligation_pairs": [obligations, len(pairs)] if policy else None,
             "status_pairs": [signatures, len(pairs)] if policy else None,
             "valid": [valid, n], "authorized_recall": [hits, allowed],
             "false_allows": [false, n - allowed], "reference_verdict_flips": [flips, len(pairs)]}

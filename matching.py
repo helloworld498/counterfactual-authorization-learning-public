@@ -47,8 +47,9 @@ def _edits(left, right):
 def _select(pair, label, side, partner, seed, counts):
     from controls import outcome
 
-    chosen = outcome(pair, side, side.target)
-    opposite = outcome(pair, side, partner.target)
+    # Match the type of error, allowing different actions in the three negatives.
+    chosen = outcome(pair, side, side.target).status_key
+    opposite = outcome(pair, side, partner.target).status_key
     reference = _structure(side.target, side.request)
     pools = {"paired": {}, "hard": {}, "random": {}}
     metadata = {}
@@ -67,7 +68,7 @@ def _select(pair, label, side, partner, seed, counts):
         supplied = (candidate.difficulty, candidate.exposure, candidate.tokens)
         if metadata.setdefault(raw, supplied) != supplied:
             raise ValueError("conflicting controls for the same target")
-        result = outcome(pair, side, candidate.target)
+        result = outcome(pair, side, candidate.target).status_key
         if result == chosen:
             counts["no_op_candidates"] += 1
             continue
